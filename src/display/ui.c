@@ -1,7 +1,6 @@
 // ui.c - all the TFT screens: setup, monitor (readings + averages), ranges
 //
-// Drawing uses the course's LCD driver (lcd.c), from the Proton TFT project:
-//   https://github.com/ece362-purdue/proton-labs/tree/main/project-lcd
+// Drawing uses the course-provided LCD driver (lcd.c),
 // which is adapted from the lcdwiki examples for our display (MSP2202, ILI9341):
 //   https://www.lcdwiki.com/2.2inch_SPI_Module_ILI9341_SKU:MSP2202
 

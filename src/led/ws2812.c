@@ -2,8 +2,6 @@
 //
 // put_pixel() and the GRB packing are from the pico-examples ws2812 example:
 //   https://github.com/raspberrypi/pico-examples/tree/master/pio/ws2812
-// The PIO program (ws2812.pio) is the one from that example / the course's
-// WS2812 project: https://github.com/ece362-purdue/proton-labs/tree/main/project-ws2812
 // WS2812B datasheet (GRB order, >50 us low to latch):
 //   https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf
 //
@@ -101,8 +99,7 @@ bool ws2812_init(uint data_pin) {
     }
     uint offset;
     // grab any free PIO state machine and load the program into it
-    bool ok = pio_claim_free_sm_and_add_program_for_gpio_range(&ws2812_program, &led_pio, &led_sm,
-                                                               &offset, data_pin, 1, true);
+    bool ok = pio_claim_free_sm_and_add_program_for_gpio_range(&ws2812_program, &led_pio, &led_sm, &offset, data_pin, 1, true);
     if (!ok) {
         return false;
     }

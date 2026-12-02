@@ -1,4 +1,4 @@
-// main.c - ECE 362 final project: environment monitor
+// main.c - environment monitor
 //
 // Reads temperature + humidity (SHT40) and light (BH1750) once a second,
 // compares them to ranges the user types in on the keypad, shows everything
@@ -8,9 +8,7 @@
 //   https://www.raspberrypi.com/documentation/pico-sdk/
 // RP2350 datasheet (pin functions):
 //   https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf
-// Course labs this builds on:
-//   https://github.com/ece362-purdue/proton-labs
-//
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

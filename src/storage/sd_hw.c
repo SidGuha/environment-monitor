@@ -1,7 +1,4 @@
-// sd_hw.c - SPI functions the course's diskio.c calls for the SD card
-//
-// Based on the ECE 362 SD card project:
-//   https://github.com/ece362-purdue/proton-labs/tree/main/project-sdcard
+// sd_hw.c - SPI functions the diskio.c calls for the SD card
 // SD cards have to be started at 400 kHz or less in SPI mode, then you can speed up:
 //   http://elm-chan.org/docs/mmc/mmc_e.html
 // The SD card uses SPI1 because the TFT is on SPI0.

@@ -25,7 +25,7 @@
 #define SD_RETRY_MS       15000      // if the card is missing / fails, try again this often
 
 // ---------------- LED strip ----------------
-#define LED_COUNT            30      // number of LEDs on your strip (all of them breathe)
+#define LED_COUNT            60      // number of LEDs on your strip (all of them breathe)
 #define LED_MAX_BRIGHTNESS   60      // 0-255, top of the breath. keep it low for USB power
 #define LED_MIN_BRIGHTNESS    3      // bottom of the breath
 #define BREATH_NORMAL_MS   4000      // in range: slow green breath (one full cycle)

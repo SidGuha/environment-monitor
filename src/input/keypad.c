@@ -1,8 +1,5 @@
 // keypad.c - scans the 4x4 keypad
-//
-// Same idea as ECE 362 lab 3 (timers): drive one column high at a time,
-// read the 4 rows, and the keymap string turns (column, row) into a key.
-//   https://github.com/ece362-purdue/proton-labs/tree/main/lab3-timers
+// Keypad scanning scheme based on course-provided lab code.
 // The repeating timer comes from the pico-examples hello_timer example:
 //   https://github.com/raspberrypi/pico-examples/blob/master/timer/hello_timer/hello_timer.c
 

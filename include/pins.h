@@ -1,11 +1,4 @@
 // pins.h - every GPIO we use, in one place
-//
-// Pin functions (which GPIO can be SPI0 SCK, I2C1 SDA, etc.) are from the
-// GPIO function table in the RP2350 datasheet:
-//   https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf
-// GP21 and GP26 are avoided because the Proton has pushbutton debounce
-// caps on them (see the Proton TFT project page):
-//   https://github.com/ece362-purdue/proton-labs/tree/main/project-lcd
 
 #ifndef PINS_H
 #define PINS_H
