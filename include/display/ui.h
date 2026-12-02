@@ -1,35 +1,30 @@
 #ifndef UI_H
 #define UI_H
 
-#include "led/ws2812.h"
 #include <stdint.h>
-
-typedef enum { 
-    
-    UI_PAGE_READINGS,  //Temperature, Humdity and light
-    UI_PAGE_THRESHOLDS, //Six alarm limits
-    UI_PAGE_STATUS //System Status heading
-
-} ui_page_t;
-
- /*Limits shown on the thresholds page.
- Temperature, Humidity in physical units. Light in raw ADC counts.
- */
-typedef struct {
-    float temp_low,temp_high;
-    float rh_low,rh_high;
-    uint16_t light_low,light_high;
-} ui_thresholds_t;
+#include <stdbool.h>
+#include "sensor_data.h"
 
 void ui_init(void);
-void ui_show_readings(float temp_c, float rh);
-void ui_show_sensor_error(void);
-void ui_show_alarm(const char *name, sensor_status_t status);
 
-void ui_show_light(uint16_t light_raw);          // raw ADC value
-void ui_show_status(const char *text, uint16_t color); // one-line system status
+// ---- monitor page ----
+void ui_draw_monitor(const settings_t *s);
+// readings + averages of the last AVG_WINDOW readings + alarm banner
+void ui_update_monitor(const readings_t *r, const sensor_status_t st[CH_COUNT],
+                       const avg_t avg[CH_COUNT]);
+// one line at the bottom of the monitor page (SD card status)
+void ui_show_sd(const char *text, uint16_t color);
 
-void ui_set_page(ui_page_t page);
-void ui_show_thresholds(const ui_thresholds_t *th, int selected);
+// ---- ranges page (B in monitor mode) ----
+void ui_draw_thresholds(const settings_t *s);
 
-#endif 
+// ---- setup pages ----
+// step/total = which field, is_high = entering the high limit (else low),
+// def = value used if the user presses # with nothing typed
+void ui_draw_setup(int step, int total, channel_t ch, bool is_high, float def);
+// live "Now:" reading on the setup page
+void ui_setup_live(channel_t ch, float value, bool ok);
+void ui_setup_input(const char *input);
+void ui_setup_message(const char *msg, uint16_t color);   // NULL clears
+
+#endif

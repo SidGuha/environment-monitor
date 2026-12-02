@@ -5,7 +5,7 @@
 #include "diskio.h"		/* Declarations of disk functions */
 #include <stdio.h>
 
-spi_inst_t *sd = spi0; // the SPI interface to use for the SD card
+spi_inst_t *sd = spi1; // SD card is on SPI1 (the TFT uses SPI0)
 
 // Weak definitions for the functions that must be implemented elsewhere
 // to allow the SPI interface for the SD card to work.
@@ -34,8 +34,11 @@ void spi_clear_rxfifo(spi_inst_t *s) {
 // reading the value from the SPI_DR and returning that value.
 uint8_t sdcard_write(uint8_t b)
 {
-    spi_write_blocking(sd, &b, 1);
-    return (uint8_t)spi_get_hw(sd)->dr;
+    // was spi_write_blocking() + reading DR afterwards, but the SDK's
+    // spi_write_blocking() drains the RX FIFO, so the reply was always lost
+    uint8_t r = 0xff;
+    spi_write_read_blocking(sd, &b, &r, 1);
+    return r;
 }
 
 // uint8_t sdcard_read(void)
@@ -115,13 +118,17 @@ int sdcard_writeblock(const BYTE buffer[], int len)
         value = sdcard_write(buffer[i]);
     value = sdcard_write(0x01); // write the crc [expect 0xff]
     value = sdcard_write(0x01); // write the crc [expect 0xff]
+    int tries = 0;
     do {
         value = sdcard_write(0xff); // Get the response [exepct xxx00101 == 0x1f & 0x05]
-    } while(value == 0xff);
+    } while(value == 0xff && ++tries < 10000);
+    if (value == 0xff)
+        return 0x1f;                // no response (card gone?) -> report an error
     int status = value & 0x1f;
+    tries = 0;
     do {
-        value = sdcard_write(0xff);
-    } while(value != 0xff);
+        value = sdcard_write(0xff); // card holds MISO low while it is busy writing
+    } while(value != 0xff && ++tries < 500000);
     return status;
 }
 
@@ -143,7 +150,7 @@ DSTATUS disk_initialize (
     int count = 0;
     restart:
     count++;
-    if (count > 1000)
+    if (count > 50)                 // was 1000: ~2 s freeze when no card is inserted
         return STA_NOINIT;
     init_sdcard_io();
     // Catch the case that this is not implemented yet and return error.
@@ -151,8 +158,7 @@ DSTATUS disk_initialize (
     if (!(spi_get_hw(sd)->cr1 & SPI_SSPCR1_SSE_BITS))
         return RES_NOTRDY;
     disable_sdcard();
-    sdcard_init_clock();
-    sdcard_io_high_speed();
+    sdcard_init_clock();            // still at <= 400 kHz here (SD spec)
     spi_clear_rxfifo(sd);
     enable_sdcard();
     value = sdcard_cmd(0, 0x00000000, 0x95); // Go to idle state
@@ -165,12 +171,15 @@ DSTATUS disk_initialize (
     value = sdcard_r3();
     disable_sdcard();
 
+    int acmd_tries = 0;
     do {
         enable_sdcard();
         value = sdcard_cmd(55, 0x40000000, 0x01); // Start initialization
         value = sdcard_cmd(41, 0x40000000, 0x01); // Start initialization
         disable_sdcard();
-    } while(value != 0);
+    } while(value != 0 && ++acmd_tries < 5000);
+    if (value != 0)
+        return STA_NOINIT;
 
     enable_sdcard();
     value = sdcard_cmd(58, 0x00000000, 0x01); // get OCR [expect 0x00]
@@ -180,6 +189,8 @@ DSTATUS disk_initialize (
     enable_sdcard();
     value = sdcard_cmd(16, 0x00000200, 0x01); // set block size [expect 0x00]
     disable_sdcard();
+
+    sdcard_io_high_speed();         // card is initialized, now go fast
 
     sdcard_status = RES_OK;
     return RES_OK;
@@ -202,6 +213,7 @@ DSTATUS disk_status (
     enable_sdcard();
     if (sdcard_cmd(58, 0x00000000, 0x01) == 0) {
         sdcard_r3();
+        disable_sdcard();
         return RES_OK;
     }
     disable_sdcard();
@@ -229,7 +241,7 @@ DRESULT disk_read (
     if (disk_status(pdrv) == STA_NOINIT)
         return RES_NOTRDY;
     enable_sdcard();
-    for(int c=0; c<count; c++) {
+    for(UINT c=0; c<count; c++) {
         BYTE *p = &buffer[512 * c];
         value = sdcard_cmd(17, sector+c, 0x01);
         if (value != 0) {
@@ -268,7 +280,7 @@ DRESULT disk_write (
     if (disk_status(pdrv) == STA_NOINIT)
         return RES_NOTRDY;
     enable_sdcard();
-    for(int c=0; c<count; c++) {
+    for(UINT c=0; c<count; c++) {
         const BYTE *p = &buffer[512 * c];
         value = sdcard_cmd(24, sector+c, 0x01);
         if (value != 0) {

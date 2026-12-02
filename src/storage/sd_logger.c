@@ -1,6 +1,5 @@
 #include <stdio.h>
 #include <string.h>
-#include <stddef.h>
 #include <stdbool.h>
 #include "ff.h"
 #include "storage/sd_logger.h"
@@ -11,74 +10,102 @@ static FATFS filesystem;
 static FIL log_file;
 static bool mounted = false;
 static bool file_opened = false;
+static uint32_t rows = 0;
 
-// write string to file
-static bool write_string(const char *string) {
-    uint bytes_written = 0;
-    uint length = (uint)strlen(string);
-    FRESULT res = f_write(&log_file, string, length, &bytes_written);
-    return (res == FR_OK && bytes_written == length);
+static bool write_string(const char *text) {
+    UINT written = 0;
+    UINT length = strlen(text);
+    FRESULT res = f_write(&log_file, text, length, &written);
+    return res == FR_OK && written == length;
 }
 
 bool sd_logger_init(void) {
-    FRESULT result;
-    result = f_mount(&filesystem, "", 1);
-    if (result != FR_OK) {
+    sd_logger_close();// start clean in case this is a retry
+    rows = 0;
+
+    if (f_mount(&filesystem, "", 1) != FR_OK) {
+        printf("sd: mount failed (no card / not FAT32?)\n");
         return false;
     }
     mounted = true;
-    // open file or make a new one
-    result = f_open(&log_file, LOG_FILE_NAME, FA_WRITE | FA_OPEN_ALWAYS);
-    if (result != FR_OK) {
+
+    // open the file, or make it if it isn't there
+    if (f_open(&log_file, LOG_FILE_NAME, FA_WRITE | FA_OPEN_ALWAYS) != FR_OK) {
+        printf("sd: can't open %s\n", LOG_FILE_NAME);
+        sd_logger_close();
+        return false;
+    }
+    file_opened = true;
+
+    // jump to the end so we add to the file instead of overwriting it
+    if (f_lseek(&log_file, f_size(&log_file)) != FR_OK) {
         sd_logger_close();
         return false;
     }
 
-    // csv file header 
     if (f_size(&log_file) == 0) {
-        const char *header = "timestamp_ms,temp,humidity_percent,light)adc\r\n";
-        if (!write_string(header)) {
+        // brand new file: write the column names first
+        const char *header = "time_ms,temp_c,rh_pct,light_lx,avg5_temp_c,avg5_rh_pct,avg5_light_lx,temp_status,rh_status,light_status\r\n";
+        if (!write_string(header) || f_sync(&log_file) != FR_OK) {
             sd_logger_close();
             return false;
         }
-    return true;
+    } else {
+        // file already has data: mark where this run starts
+        if (!write_string("# new session\r\n")) {
+            sd_logger_close();
+            return false;
+        }
     }
-}
-// append one measurement
-bool sd_logger_log(const sensor_log_record_t *record) {
-    char line[128];
-    int length = snprintf(line, sizeof(line), "%llu,%.2f,%.2f,%u\r\n", record->timestamp_ms, record->temp, record->humidity, record->light_adc);
-    if (length < 0 || length >= sizeof(line)) {
-        return false; // error or line too long
-    }
-    uint bytes_written = 0;
-    FRESULT result = f_write(&log_file, line, (uint)length, &bytes_written);
-    if (result != FR_OK || bytes_written != (uint)length) {
-        return false;
-    }
+
+    printf("sd: logging to %s\n", LOG_FILE_NAME);
     return true;
 }
 
-// flush pending
-bool sd_logger_sync(void) {
-    FRESULT result = f_sync(&log_file);
-    return (result == FR_OK);
+bool sd_logger_log(const sensor_log_record_t *r) {
+    if (!file_opened || r == NULL) {
+        return false;
+    }
+
+    char line[160];
+    int length = snprintf(line, sizeof(line), "%lu,%.2f,%.2f,%.0f,%.2f,%.2f,%.0f,%s,%s,%s\r\n", (unsigned long)r->timestamp_ms, r->temp, r->humidity, r->light, r->avg_temp, r->avg_humidity, r->avg_light, r->temp_status, r->humidity_status, r->light_status);
+    if (length < 0 || length >= (int)sizeof(line)) {
+        return false; // line didn't fit
+    }
+    if (!write_string(line)) {
+        return false;
+    }
+    rows++;
+    return true;
 }
- // close and unmount
- bool sd_logger_close(void) {
-    bool success = true;
+
+// FatFs buffers writes in RAM, f_sync actually puts them on the card
+bool sd_logger_sync(void) {
+    if (!file_opened) {
+        return false;
+    }
+    return f_sync(&log_file) == FR_OK;
+}
+
+bool sd_logger_close(void) {
+    bool ok = true;
     if (file_opened) {
-        if (f_sync(&log_file) != FR_OK) {
-            success = false;
-        }
-        if (f_close(&log_file) != FR_OK) {
-            success = false;
+        if (f_close(&log_file) != FR_OK) {// f_close syncs too
+            ok = false;
         }
         file_opened = false;
     }
     if (mounted) {
-        f_mount(NULL, "", 0);
+        f_mount(NULL, "", 0);// unmount
         mounted = false;
     }
-    return success;
- }
+    return ok;
+}
+
+bool sd_logger_ready(void) {
+    return file_opened;
+}
+
+uint32_t sd_logger_rows(void) {
+    return rows;
+}

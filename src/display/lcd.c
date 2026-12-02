@@ -573,6 +573,7 @@ void LCD_DrawFillTriangle(u16 x0,u16 y0, u16 x1,u16 y1, u16 x2,u16 y2, u16 c)
             b = x2;
     }
         _LCD_Fill(a,y0,b,y0,c);
+    lcddev.select(0);   // release CS before the early return, or the next draw hangs
     return;
     }
     dx01 = x1 - x0;
@@ -883,8 +884,9 @@ void LCD_DrawString(u16 x,u16 y, u16 fc, u16 bg, const char *p, u8 size, u8 mode
     lcddev.select(1);
     while((*p<='~')&&(*p>=' '))
     {
-        if(x>(lcddev.width-1)||y>(lcddev.height-1))
-        return;
+        // was "return", which left CS low and made the next draw hang in tft_select
+        if(x + size/2 > lcddev.width || y > (lcddev.height-1))
+            break;
         _LCD_DrawChar(x,y,fc,bg,*p,size,mode);
         x+=size/2;
         p++;
